@@ -9,7 +9,7 @@ export type SeverityThreshold = 'none' | Severity;
 // than 'latest' so a new engine release cannot change a pipeline's results until
 // this pin is bumped (engine-bump.yml opens that pull request). It must equal the
 // `version` default in action.yml; inputs.test.ts checks that it does.
-export const DEFAULT_VERSION = 'v0.1.17';
+export const DEFAULT_VERSION = 'v0.1.18';
 
 export interface Inputs {
   target: string;
