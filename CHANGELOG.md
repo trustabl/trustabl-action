@@ -15,6 +15,7 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sha256-verified against the release `checksums.txt`. To keep the old
   behaviour, set `version: latest`; any explicit `version` keeps working as
   before.
+- The default engine moves to `v0.1.18` (was `v0.1.17`).
 
 ### Added
 
