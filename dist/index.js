@@ -85056,7 +85056,7 @@ const core = __importStar(__nccwpck_require__(37484));
 // than 'latest' so a new engine release cannot change a pipeline's results until
 // this pin is bumped (engine-bump.yml opens that pull request). It must equal the
 // `version` default in action.yml; inputs.test.ts checks that it does.
-exports.DEFAULT_VERSION = 'v0.1.18';
+exports.DEFAULT_VERSION = 'v0.1.19';
 function parseSeverityThreshold(raw) {
     const v = raw.trim().toLowerCase();
     if (v === '' || v === 'none')

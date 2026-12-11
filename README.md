@@ -90,7 +90,7 @@ jobs:
       - uses: trustabl/trustabl-action@v0
         with:                         # every input is optional
           # detectors: openai_sdk           # limit SDKs: claude_sdk,openai_sdk,google_adk,openshell
-          # version: latest                 # trustabl release to run (default: the pinned v0.1.18)
+          # version: latest                 # trustabl release to run (default: the pinned v0.1.19)
           # vuln-scan: true                 # also scan dependencies for known CVEs (OSV)
           # severity-threshold: high        # fail if any finding >= level (none|low|medium|high|critical)
           # risk-score-threshold: 70        # fail if risk (100 - readiness) >= N (0 disables)
@@ -164,7 +164,7 @@ fixes and open a fix PR on pull requests:
 | Name | Default | Description |
 |---|---|---|
 | `target` | `.` | Path or GitHub URL to scan. |
-| `version` | `v0.1.18` | trustabl release to run: an exact tag, or `latest` for the newest release at run time. See [Engine version](#engine-version). |
+| `version` | `v0.1.19` | trustabl release to run: an exact tag, or `latest` for the newest release at run time. See [Engine version](#engine-version). |
 | `detectors` | _(all)_ | Comma-separated SDK subset: `claude_sdk`, `openai_sdk`, `google_adk`, `openshell`, `mcp`, `langchain`, `crewai`, `pydantic_ai`, `vercel_ai`, `autogen`. |
 | `strict` | `false` | Pass `--strict` (fail on any finding). |
 | `vuln-scan` | `false` | Match dependencies against a pinned OSV snapshot; report known CVEs as findings. |
@@ -246,7 +246,7 @@ After a run, open the run page and find the **`trustabl-scan-results`** artifact
 
 ## Engine version
 
-By default the action runs one exact trustabl engine release, `v0.1.18`, and
+By default the action runs one exact trustabl engine release, `v0.1.19`, and
 checks its sha256 against that release's `checksums.txt` before running it. A
 new engine release does not change your results until the action release you use
 moves this pin; each move is a reviewed pull request in this repository.
