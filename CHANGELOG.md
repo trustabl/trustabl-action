@@ -9,20 +9,28 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- **The `version` input now defaults to engine `v0.1.16` instead of `latest`.**
-  A new trustabl engine release no longer changes a pipeline's results on its
-  own; the pin moves only in a reviewed pull request. The download is still
-  sha256-verified against the release `checksums.txt`. To keep the old
-  behaviour, set `version: latest`; any explicit `version` keeps working as
-  before.
-- The default engine moves to `v0.1.18` (was `v0.1.17`).
+- **The `version` input defaults to `latest`**, resolved at run time, so new
+  trustabl engine releases are picked up automatically with no change to this
+  action. To freeze the engine, set `version: v0.1.18` (any exact tag); explicit
+  versions work exactly as before.
+- `latest` is resolved from the redirect at
+  `github.com/trustabl/agent-reliability-analyzer/releases/latest` instead of the
+  GitHub REST API, so busy CI is not hit by the unauthenticated API rate limit.
+  Prereleases are never selected. The step fails with a clear message if the
+  release cannot be resolved.
+- The resolved engine version is logged at the start of the run. The sha256 check
+  against the release `checksums.txt` is unchanged.
+- `github-token` is no longer used for release lookup (still used for SARIF upload
+  and PR comments).
 
-### Added
+### Removed
 
-- `engine-bump` workflow (weekly and on demand): opens a pull request that moves
-  the default pin when a newer engine release exists. It never merges.
-- Selftest job `scan-default-engine`, which runs the action with no `version`
-  input so CI downloads and verifies the pinned default.
+- The `engine-bump` workflow: there is no pin to move any more.
+
+### Changed (CI)
+
+- Selftest job `scan-default-engine` now asserts the engine it ran is the one
+  `latest` resolves to.
 
 
 ## [0.3.1] — 2026-06-09

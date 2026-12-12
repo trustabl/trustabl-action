@@ -5,11 +5,12 @@ import { Severity } from './types';
 
 export type SeverityThreshold = 'none' | Severity;
 
-// The trustabl release used when the `version` input is empty. Pinned rather
-// than 'latest' so a new engine release cannot change a pipeline's results until
-// this pin is bumped (engine-bump.yml opens that pull request). It must equal the
-// `version` default in action.yml; inputs.test.ts checks that it does.
-export const DEFAULT_VERSION = 'v0.1.18';
+// The trustabl release used when the `version` input is empty: 'latest', resolved
+// at run time to the newest non-prerelease release (see install.ts), so new
+// engine releases are picked up automatically. Pin an exact tag (e.g. v0.1.18)
+// with the `version` input to freeze it. It must equal the `version` default in
+// action.yml; inputs.test.ts checks that it does.
+export const DEFAULT_VERSION = 'latest';
 
 export interface Inputs {
   target: string;

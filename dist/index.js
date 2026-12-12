@@ -85052,11 +85052,12 @@ exports.readInputs = readInputs;
 // Action input reading + validation. The parse* helpers are pure and unit-tested;
 // readInputs() binds them to @actions/core at runtime.
 const core = __importStar(__nccwpck_require__(37484));
-// The trustabl release used when the `version` input is empty. Pinned rather
-// than 'latest' so a new engine release cannot change a pipeline's results until
-// this pin is bumped (engine-bump.yml opens that pull request). It must equal the
-// `version` default in action.yml; inputs.test.ts checks that it does.
-exports.DEFAULT_VERSION = 'v0.1.18';
+// The trustabl release used when the `version` input is empty: 'latest', resolved
+// at run time to the newest non-prerelease release (see install.ts), so new
+// engine releases are picked up automatically. Pin an exact tag (e.g. v0.1.18)
+// with the `version` input to freeze it. It must equal the `version` default in
+// action.yml; inputs.test.ts checks that it does.
+exports.DEFAULT_VERSION = 'latest';
 function parseSeverityThreshold(raw) {
     const v = raw.trim().toLowerCase();
     if (v === '' || v === 'none')
@@ -85182,7 +85183,6 @@ exports.resolveTrustabl = resolveTrustabl;
 const fs = __importStar(__nccwpck_require__(79896));
 const path = __importStar(__nccwpck_require__(16928));
 const core = __importStar(__nccwpck_require__(37484));
-const github = __importStar(__nccwpck_require__(93228));
 const tc = __importStar(__nccwpck_require__(33472));
 const assets_1 = __nccwpck_require__(25462);
 const hash_1 = __nccwpck_require__(56495);
@@ -85201,9 +85201,10 @@ exports.MIN_ENGINE_VERSION = 'v0.1.3';
 function binName() {
     return process.platform === 'win32' ? 'trustabl.exe' : 'trustabl';
 }
-async function resolveTrustabl(token, requested) {
-    const version = await resolveVersion(token, requested);
+async function resolveTrustabl(requested) {
+    const version = await resolveVersion(requested);
     const v = version.replace(/^v/, '');
+    core.info(`trustabl version: ${version}${!requested || requested === 'latest' ? ' (resolved from latest)' : ''}`);
     let dir = tc.find('trustabl', v);
     if (!dir) {
         dir = await downloadVerifyExtract(v);
@@ -85230,12 +85231,28 @@ async function resolveTrustabl(token, requested) {
     }
     return { binPath, version: have ?? version, capabilities };
 }
-async function resolveVersion(token, requested) {
+// resolveVersion maps the `version` input to a release tag. 'latest' (or empty) is
+// resolved through the redirect GitHub serves at /releases/latest rather than the
+// REST API, so busy CI is not subject to the unauthenticated API rate limit.
+// /releases/latest never points at a prerelease or a draft.
+async function resolveVersion(requested) {
     if (requested && requested !== 'latest')
         return requested;
-    const octo = github.getOctokit(token);
-    const rel = await octo.rest.repos.getLatestRelease({ owner: RELEASE_OWNER, repo: RELEASE_REPO });
-    return rel.data.tag_name;
+    const url = `https://github.com/${RELEASE_OWNER}/${RELEASE_REPO}/releases/latest`;
+    let location = null;
+    try {
+        const res = await fetch(url, { method: 'HEAD', redirect: 'manual' });
+        location = res.headers.get('location');
+    }
+    catch (e) {
+        throw new Error(`could not resolve the latest trustabl release from ${url}: ${e.message}`);
+    }
+    const tag = location ? (0, version_1.tagFromReleaseUrl)(location) : null;
+    if (!tag) {
+        throw new Error(`could not resolve the latest trustabl release: ${url} did not redirect to a release tag ` +
+            `(got ${location ?? 'no redirect'}). Set 'version' to an exact tag, e.g. v0.1.18.`);
+    }
+    return tag;
 }
 async function downloadVerifyExtract(v) {
     const asset = (0, assets_1.assetNameFor)(process.platform, process.arch, v);
@@ -85339,7 +85356,7 @@ const SCAN_TIMEOUT_MS = 10 * 60 * 1000;
 async function run() {
     const inputs = (0, inputs_1.readInputs)();
     const ctx = (0, context_1.getRunContext)();
-    const installed = await (0, install_1.resolveTrustabl)(inputs.githubToken, inputs.version);
+    const installed = await (0, install_1.resolveTrustabl)(inputs.version);
     core.info(`trustabl ${installed.version} (single-scan dual output: ${installed.capabilities.fileOut ? 'yes' : 'no'})`);
     const { result, nativeExit } = await (0, runner_1.runScan)(installed.binPath, inputs, installed.capabilities.fileOut, SCAN_TIMEOUT_MS);
     if (result.coverage.files_skipped > 0) {
@@ -86481,6 +86498,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.parseVersion = parseVersion;
 exports.compareVersions = compareVersions;
 exports.gte = gte;
+exports.tagFromReleaseUrl = tagFromReleaseUrl;
 function parseVersion(output) {
     const m = output.match(/Trustabl\s+(\S+)/i);
     return m ? m[1] : null;
@@ -86501,6 +86519,13 @@ function compareVersions(a, b) {
 }
 function gte(have, min) {
     return compareVersions(have, min) >= 0;
+}
+// tagFromReleaseUrl extracts the release tag from a GitHub release URL such as
+// https://github.com/<owner>/<repo>/releases/tag/v0.1.18 (the redirect target of
+// /releases/latest). Returns null when the URL is not a release-tag URL.
+function tagFromReleaseUrl(url) {
+    const m = url.match(/\/releases\/tag\/([^/?#]+)/);
+    return m ? decodeURIComponent(m[1]) : null;
 }
 
 
@@ -101579,6 +101604,24 @@ exports.StorageContextClient = StorageContextClient;
 
 /***/ }),
 
+/***/ 83627:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.KnownEncryptionAlgorithmType = void 0;
+/** Known values of {@link EncryptionAlgorithmType} that the service accepts. */
+var KnownEncryptionAlgorithmType;
+(function (KnownEncryptionAlgorithmType) {
+    KnownEncryptionAlgorithmType["AES256"] = "AES256";
+})(KnownEncryptionAlgorithmType || (exports.KnownEncryptionAlgorithmType = KnownEncryptionAlgorithmType = {}));
+//# sourceMappingURL=generatedModels.js.map
+
+/***/ }),
+
 /***/ 30247:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
@@ -111905,6 +111948,132 @@ exports.listType = {
 
 /***/ }),
 
+/***/ 56635:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/*
+ * Copyright (c) Microsoft Corporation.
+ * Licensed under the MIT License.
+ *
+ * Code generated by Microsoft (R) AutoRest Code Generator.
+ * Changes may cause incorrect behavior and will be lost if the code is regenerated.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+//# sourceMappingURL=appendBlob.js.map
+
+/***/ }),
+
+/***/ 68355:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/*
+ * Copyright (c) Microsoft Corporation.
+ * Licensed under the MIT License.
+ *
+ * Code generated by Microsoft (R) AutoRest Code Generator.
+ * Changes may cause incorrect behavior and will be lost if the code is regenerated.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+//# sourceMappingURL=blob.js.map
+
+/***/ }),
+
+/***/ 17188:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/*
+ * Copyright (c) Microsoft Corporation.
+ * Licensed under the MIT License.
+ *
+ * Code generated by Microsoft (R) AutoRest Code Generator.
+ * Changes may cause incorrect behavior and will be lost if the code is regenerated.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+//# sourceMappingURL=blockBlob.js.map
+
+/***/ }),
+
+/***/ 15337:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/*
+ * Copyright (c) Microsoft Corporation.
+ * Licensed under the MIT License.
+ *
+ * Code generated by Microsoft (R) AutoRest Code Generator.
+ * Changes may cause incorrect behavior and will be lost if the code is regenerated.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+//# sourceMappingURL=container.js.map
+
+/***/ }),
+
+/***/ 82354:
+/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+
+"use strict";
+
+/*
+ * Copyright (c) Microsoft Corporation.
+ * Licensed under the MIT License.
+ *
+ * Code generated by Microsoft (R) AutoRest Code Generator.
+ * Changes may cause incorrect behavior and will be lost if the code is regenerated.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+const tslib_1 = __nccwpck_require__(61860);
+tslib_1.__exportStar(__nccwpck_require__(26865), exports);
+tslib_1.__exportStar(__nccwpck_require__(15337), exports);
+tslib_1.__exportStar(__nccwpck_require__(68355), exports);
+tslib_1.__exportStar(__nccwpck_require__(14400), exports);
+tslib_1.__exportStar(__nccwpck_require__(56635), exports);
+tslib_1.__exportStar(__nccwpck_require__(17188), exports);
+//# sourceMappingURL=index.js.map
+
+/***/ }),
+
+/***/ 14400:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/*
+ * Copyright (c) Microsoft Corporation.
+ * Licensed under the MIT License.
+ *
+ * Code generated by Microsoft (R) AutoRest Code Generator.
+ * Changes may cause incorrect behavior and will be lost if the code is regenerated.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+//# sourceMappingURL=pageBlob.js.map
+
+/***/ }),
+
+/***/ 26865:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/*
+ * Copyright (c) Microsoft Corporation.
+ * Licensed under the MIT License.
+ *
+ * Code generated by Microsoft (R) AutoRest Code Generator.
+ * Changes may cause incorrect behavior and will be lost if the code is regenerated.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+//# sourceMappingURL=service.js.map
+
+/***/ }),
+
 /***/ 40535:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
@@ -115120,132 +115289,6 @@ const filterBlobsOperationSpec = {
 
 /***/ }),
 
-/***/ 56635:
-/***/ ((__unused_webpack_module, exports) => {
-
-"use strict";
-
-/*
- * Copyright (c) Microsoft Corporation.
- * Licensed under the MIT License.
- *
- * Code generated by Microsoft (R) AutoRest Code Generator.
- * Changes may cause incorrect behavior and will be lost if the code is regenerated.
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-//# sourceMappingURL=appendBlob.js.map
-
-/***/ }),
-
-/***/ 68355:
-/***/ ((__unused_webpack_module, exports) => {
-
-"use strict";
-
-/*
- * Copyright (c) Microsoft Corporation.
- * Licensed under the MIT License.
- *
- * Code generated by Microsoft (R) AutoRest Code Generator.
- * Changes may cause incorrect behavior and will be lost if the code is regenerated.
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-//# sourceMappingURL=blob.js.map
-
-/***/ }),
-
-/***/ 17188:
-/***/ ((__unused_webpack_module, exports) => {
-
-"use strict";
-
-/*
- * Copyright (c) Microsoft Corporation.
- * Licensed under the MIT License.
- *
- * Code generated by Microsoft (R) AutoRest Code Generator.
- * Changes may cause incorrect behavior and will be lost if the code is regenerated.
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-//# sourceMappingURL=blockBlob.js.map
-
-/***/ }),
-
-/***/ 15337:
-/***/ ((__unused_webpack_module, exports) => {
-
-"use strict";
-
-/*
- * Copyright (c) Microsoft Corporation.
- * Licensed under the MIT License.
- *
- * Code generated by Microsoft (R) AutoRest Code Generator.
- * Changes may cause incorrect behavior and will be lost if the code is regenerated.
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-//# sourceMappingURL=container.js.map
-
-/***/ }),
-
-/***/ 82354:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
-
-"use strict";
-
-/*
- * Copyright (c) Microsoft Corporation.
- * Licensed under the MIT License.
- *
- * Code generated by Microsoft (R) AutoRest Code Generator.
- * Changes may cause incorrect behavior and will be lost if the code is regenerated.
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-const tslib_1 = __nccwpck_require__(61860);
-tslib_1.__exportStar(__nccwpck_require__(26865), exports);
-tslib_1.__exportStar(__nccwpck_require__(15337), exports);
-tslib_1.__exportStar(__nccwpck_require__(68355), exports);
-tslib_1.__exportStar(__nccwpck_require__(14400), exports);
-tslib_1.__exportStar(__nccwpck_require__(56635), exports);
-tslib_1.__exportStar(__nccwpck_require__(17188), exports);
-//# sourceMappingURL=index.js.map
-
-/***/ }),
-
-/***/ 14400:
-/***/ ((__unused_webpack_module, exports) => {
-
-"use strict";
-
-/*
- * Copyright (c) Microsoft Corporation.
- * Licensed under the MIT License.
- *
- * Code generated by Microsoft (R) AutoRest Code Generator.
- * Changes may cause incorrect behavior and will be lost if the code is regenerated.
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-//# sourceMappingURL=pageBlob.js.map
-
-/***/ }),
-
-/***/ 26865:
-/***/ ((__unused_webpack_module, exports) => {
-
-"use strict";
-
-/*
- * Copyright (c) Microsoft Corporation.
- * Licensed under the MIT License.
- *
- * Code generated by Microsoft (R) AutoRest Code Generator.
- * Changes may cause incorrect behavior and will be lost if the code is regenerated.
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-//# sourceMappingURL=service.js.map
-
-/***/ }),
-
 /***/ 5313:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
@@ -115316,24 +115359,6 @@ class StorageClient extends coreHttpCompat.ExtendedServiceClient {
 }
 exports.StorageClient = StorageClient;
 //# sourceMappingURL=storageClient.js.map
-
-/***/ }),
-
-/***/ 83627:
-/***/ ((__unused_webpack_module, exports) => {
-
-"use strict";
-
-// Copyright (c) Microsoft Corporation.
-// Licensed under the MIT License.
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.KnownEncryptionAlgorithmType = void 0;
-/** Known values of {@link EncryptionAlgorithmType} that the service accepts. */
-var KnownEncryptionAlgorithmType;
-(function (KnownEncryptionAlgorithmType) {
-    KnownEncryptionAlgorithmType["AES256"] = "AES256";
-})(KnownEncryptionAlgorithmType || (exports.KnownEncryptionAlgorithmType = KnownEncryptionAlgorithmType = {}));
-//# sourceMappingURL=generatedModels.js.map
 
 /***/ }),
 
