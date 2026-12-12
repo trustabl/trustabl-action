@@ -90,7 +90,7 @@ jobs:
       - uses: trustabl/trustabl-action@v0
         with:                         # every input is optional
           # detectors: openai_sdk           # limit SDKs: claude_sdk,openai_sdk,google_adk,openshell
-          # version: latest                 # trustabl release to run (default: the pinned v0.1.18)
+          # version: v0.1.18                # pin a trustabl release (default: latest, resolved at run time)
           # vuln-scan: true                 # also scan dependencies for known CVEs (OSV)
           # severity-threshold: high        # fail if any finding >= level (none|low|medium|high|critical)
           # risk-score-threshold: 70        # fail if risk (100 - readiness) >= N (0 disables)
@@ -164,7 +164,7 @@ fixes and open a fix PR on pull requests:
 | Name | Default | Description |
 |---|---|---|
 | `target` | `.` | Path or GitHub URL to scan. |
-| `version` | `v0.1.18` | trustabl release to run: an exact tag, or `latest` for the newest release at run time. See [Engine version](#engine-version). |
+| `version` | `latest` | trustabl release to run: `latest` resolves the newest release at run time; or an exact tag such as `v0.1.18` to pin. See [Engine version](#engine-version). |
 | `detectors` | _(all)_ | Comma-separated SDK subset: `claude_sdk`, `openai_sdk`, `google_adk`, `openshell`, `mcp`, `langchain`, `crewai`, `pydantic_ai`, `vercel_ai`, `autogen`. |
 | `strict` | `false` | Pass `--strict` (fail on any finding). |
 | `vuln-scan` | `false` | Match dependencies against a pinned OSV snapshot; report known CVEs as findings. |
@@ -182,7 +182,7 @@ fixes and open a fix PR on pull requests:
 | `risk-score-threshold` | `0` | Fail when `risk >= N` (0 disables). |
 | `severity-threshold` | `none` | Fail when any finding `>= severity` (`none`/`low`/`medium`/`high`/`critical`). |
 | `branch` | _(auto)_ | Report branch label; auto-detected from the checkout. |
-| `github-token` | `${{ github.token }}` | Token for release lookup, SARIF upload, and PR comments. |
+| `github-token` | `${{ github.token }}` | Token for SARIF upload and PR comments. |
 | `enrich` | `false` | Run AI enrichment on findings (explanations + fixes). Requires `llm-key`. |
 | `llm-provider` | `anthropic` | LLM provider for enrichment (e.g. `anthropic`). |
 | `llm-key` | _(none)_ | API key for the LLM provider (BYOK). Required when `enrich` is true. |
@@ -246,14 +246,18 @@ After a run, open the run page and find the **`trustabl-scan-results`** artifact
 
 ## Engine version
 
-By default the action runs one exact trustabl engine release, `v0.1.18`, and
-checks its sha256 against that release's `checksums.txt` before running it. A
-new engine release does not change your results until the action release you use
-moves this pin; each move is a reviewed pull request in this repository.
+By default (`version: latest`) the action runs the newest trustabl engine
+release, resolved at run time, so new engine releases are picked up
+automatically. The resolved version is printed in the run log
+(`trustabl version: v0.1.18 (resolved from latest)`). `latest` is resolved from
+the redirect at `github.com/trustabl/agent-reliability-analyzer/releases/latest`,
+not the GitHub API, so it is not subject to API rate limits, and it never picks a
+prerelease. The download is checked against that release's `checksums.txt`
+(sha256) before it runs; if `latest` cannot be resolved the step fails with a
+clear error.
 
-- Keep the default: set nothing.
-- Always run the newest engine: `version: latest` (the default before the pin).
-- Run a specific engine: `version: v0.1.15`.
+- Always run the newest engine: set nothing (the default).
+- Pin a specific engine for reproducible results: `version: v0.1.18`.
 
 ## Notes
 

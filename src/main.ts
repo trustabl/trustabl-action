@@ -26,7 +26,7 @@ async function run(): Promise<void> {
   const inputs = readInputs();
   const ctx = getRunContext();
 
-  const installed = await resolveTrustabl(inputs.githubToken, inputs.version);
+  const installed = await resolveTrustabl(inputs.version);
   core.info(`trustabl ${installed.version} (single-scan dual output: ${installed.capabilities.fileOut ? 'yes' : 'no'})`);
 
   const { result, nativeExit } = await runScan(

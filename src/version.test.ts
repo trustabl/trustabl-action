@@ -1,4 +1,4 @@
-import { parseVersion, compareVersions, gte } from './version';
+import { parseVersion, compareVersions, gte, tagFromReleaseUrl } from './version';
 
 describe('parseVersion', () => {
   it('extracts the version token from `trustabl version` output', () => {
@@ -20,5 +20,16 @@ describe('compareVersions / gte', () => {
     expect(gte('0.5.0', '0.5.0')).toBe(true);
     expect(gte('0.5.1', '0.5.0')).toBe(true);
     expect(gte('0.4.9', '0.5.0')).toBe(false);
+  });
+});
+
+describe('tagFromReleaseUrl', () => {
+  it('reads the tag from the /releases/latest redirect target', () => {
+    expect(tagFromReleaseUrl('https://github.com/trustabl/agent-reliability-analyzer/releases/tag/v0.1.18')).toBe('v0.1.18');
+    expect(tagFromReleaseUrl('/trustabl/agent-reliability-analyzer/releases/tag/v0.2.0')).toBe('v0.2.0');
+  });
+  it('returns null for anything else', () => {
+    expect(tagFromReleaseUrl('https://github.com/trustabl/agent-reliability-analyzer/releases')).toBeNull();
+    expect(tagFromReleaseUrl('')).toBeNull();
   });
 });

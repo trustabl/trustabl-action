@@ -5,11 +5,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as core from '@actions/core';
-import * as github from '@actions/github';
 import * as tc from '@actions/tool-cache';
 import { assetNameFor, parseChecksums } from './assets';
 import { sha256File } from './hash';
-import { parseVersion, gte } from './version';
+import { parseVersion, gte, tagFromReleaseUrl } from './version';
 import { runProcess } from './process';
 
 const RELEASE_OWNER = 'trustabl';
@@ -38,9 +37,10 @@ function binName(): string {
   return process.platform === 'win32' ? 'trustabl.exe' : 'trustabl';
 }
 
-export async function resolveTrustabl(token: string, requested: string): Promise<Installed> {
-  const version = await resolveVersion(token, requested);
+export async function resolveTrustabl(requested: string): Promise<Installed> {
+  const version = await resolveVersion(requested);
   const v = version.replace(/^v/, '');
+  core.info(`trustabl version: ${version}${!requested || requested === 'latest' ? ' (resolved from latest)' : ''}`);
 
   let dir = tc.find('trustabl', v);
   if (!dir) {
@@ -72,11 +72,28 @@ export async function resolveTrustabl(token: string, requested: string): Promise
   return { binPath, version: have ?? version, capabilities };
 }
 
-async function resolveVersion(token: string, requested: string): Promise<string> {
+// resolveVersion maps the `version` input to a release tag. 'latest' (or empty) is
+// resolved through the redirect GitHub serves at /releases/latest rather than the
+// REST API, so busy CI is not subject to the unauthenticated API rate limit.
+// /releases/latest never points at a prerelease or a draft.
+async function resolveVersion(requested: string): Promise<string> {
   if (requested && requested !== 'latest') return requested;
-  const octo = github.getOctokit(token);
-  const rel = await octo.rest.repos.getLatestRelease({ owner: RELEASE_OWNER, repo: RELEASE_REPO });
-  return rel.data.tag_name;
+  const url = `https://github.com/${RELEASE_OWNER}/${RELEASE_REPO}/releases/latest`;
+  let location: string | null = null;
+  try {
+    const res = await fetch(url, { method: 'HEAD', redirect: 'manual' });
+    location = res.headers.get('location');
+  } catch (e) {
+    throw new Error(`could not resolve the latest trustabl release from ${url}: ${(e as Error).message}`);
+  }
+  const tag = location ? tagFromReleaseUrl(location) : null;
+  if (!tag) {
+    throw new Error(
+      `could not resolve the latest trustabl release: ${url} did not redirect to a release tag ` +
+        `(got ${location ?? 'no redirect'}). Set 'version' to an exact tag, e.g. v0.1.18.`,
+    );
+  }
+  return tag;
 }
 
 async function downloadVerifyExtract(v: string): Promise<string> {

@@ -20,8 +20,8 @@ permissions:
 # newer engine release should gate the action.
 #
 # The one exception is scan-default-engine, which sets no `version` so it runs the
-# action's pinned default (action.yml). That makes every pin bump download and
-# checksum-verify the new release here before it reaches users.
+# action's default, `latest`. That downloads and checksum-verifies the newest
+# release here, so a broken engine release shows up in this repository's CI.
 
 jobs:
   scan-remote-target:
@@ -66,8 +66,8 @@ jobs:
           comment-on-pr: "false"
 
   scan-default-engine:
-    # No `version` input: runs the pinned default end to end (download, sha256
-    # check against checksums.txt, scan of this clean repo).
+    # No `version` input: runs the `latest` default end to end (resolve, download,
+    # sha256 check against checksums.txt, scan of this clean repo).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -75,11 +75,11 @@ jobs:
         with:
           target: "."
           comment-on-pr: "false"
-      - name: Assert the pinned engine ran
+      - name: Assert the latest engine ran
         run: |
-          want=$(sed -n "s/^export const DEFAULT_VERSION = '\(.*\)';$/\1/p" src/inputs.ts)
+          want=$(basename "$(curl -sSI -o /dev/null -w '%{redirect_url}' https://github.com/trustabl/agent-reliability-analyzer/releases/latest)")
           got=$(trustabl version)
-          echo "pinned $want, ran: $got"
+          echo "latest $want, ran: $got"
           test -n "$want"
           printf '%s' "$got" | grep -qF "${want#v}"
 

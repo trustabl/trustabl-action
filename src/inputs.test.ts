@@ -3,8 +3,8 @@ import * as path from 'path';
 import { parseSeverityThreshold, parseRiskThreshold, parsePositiveInt, DEFAULT_VERSION } from './inputs';
 
 describe('DEFAULT_VERSION', () => {
-  it('is an exact release tag, not latest', () => {
-    expect(DEFAULT_VERSION).toMatch(/^v\d+\.\d+\.\d+$/);
+  it('is latest, resolved at run time', () => {
+    expect(DEFAULT_VERSION).toBe('latest');
   });
   it('matches the version default in action.yml', () => {
     // The first `default:` after the `version:` input key is that input's default.
