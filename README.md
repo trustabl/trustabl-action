@@ -103,7 +103,7 @@ jobs:
 ## Pinned + gated
 
 ```yaml
-- uses: trustabl/trustabl-action@v0.3.1
+- uses: trustabl/trustabl-action@v0.6.0
   with:
     version: v0.5.0
     detectors: claude_sdk,openai_sdk
@@ -241,7 +241,7 @@ After a run, open the run page and find the **`trustabl-scan-results`** artifact
 
 ## Versioning
 
-- Pin a release: `uses: trustabl/trustabl-action@v0.3.1`.
+- Pin a release: `uses: trustabl/trustabl-action@v0.6.0`.
 - Or track the line: `uses: trustabl/trustabl-action@v0` (the moving major tag).
 
 ## Engine version
